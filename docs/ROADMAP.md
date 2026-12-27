@@ -26,3 +26,10 @@
 - [ ] Event-based backtests with slippage and transaction fees
 - [ ] Walk-forward evaluation and cross-sectional benchmarks
 - [ ] Paper portfolio and risk limits
+
+## Short research integration
+- [x] Short-first screen ordering and default filter
+- [x] Optional Vibe-Trading research-session bridge and dated short-thesis prompt
+- [x] Mock upstream API tests and local-only deployment configuration
+- [ ] Verify pinned sidecar end-to-end with a configured LLM on a Docker host
+- [ ] Independently validate short-specific backtest results with realistic borrowing, fees, slippage and holding rules

@@ -17,3 +17,7 @@ Yahoo data is not an exchange-grade real-time feed. This release cannot claim li
 
 ## Research caveats
 Signals flag overextension, not expected profit. Percentile is calculated on a rolling window including the current observation; this is descriptive, not a forward-looking probability. Historical strategy tests need point-in-time universe membership, corporate-action handling, transaction costs, borrow availability and slippage.
+
+## Optional short research boundary
+
+Bigshot ranks contracting positive-gap extremes before expanding positive-gap extremes; these are research flags, not probabilities. A manual short-research request validates the selected server-side bar and signal, then creates one Vibe-Trading research session through its authenticated HTTP API. The upstream source is pinned and runs in a separate optional container with an isolated persistent volume. No auto-refresh calls the agent. The browser opens the exact session in the upstream workspace; no broker or order API is bridged. See [integration setup](VIBE_RESEARCH.md).

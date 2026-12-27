@@ -1,0 +1,43 @@
+# Opt-in local research integration. Run with docker-compose.yml.
+# Source pinned to upstream release v0.1.21, never tracks latest/main.
+services:
+  api:
+    environment:
+      VIBE_RESEARCH_ENABLED: "1"
+      VIBE_RESEARCH_URL: http://vibe-trading:8899
+      VIBE_RESEARCH_API_KEY: ${VIBE_RESEARCH_API_KEY:?Set VIBE_RESEARCH_API_KEY in .env}
+    networks: [default, research]
+  vibe-trading:
+    build:
+      context: https://github.com/HKUDS/Vibe-Trading.git#8f0b16649b0f65b907e56e75d557acc45e01443b
+    image: bigshot-vibe-trading:0.1.21
+    ports:
+      - "127.0.0.1:8899:8899"
+    environment:
+      VIBE_TRADING_HOME: /home/vibe/.vibe-trading
+      API_AUTH_KEY: ${VIBE_RESEARCH_API_KEY:?Set VIBE_RESEARCH_API_KEY in .env}
+      API_ALLOWED_HOSTS: vibe-trading
+      VIBE_TRADING_ENABLE_SHELL_TOOLS: "0"
+      VIBE_TRADING_ENABLE_ADVISORY: "0"
+      VIBE_TRADING_ENABLE_SCHEDULER: "0"
+      VIBE_TRADING_PAPER_AUTO_SETTLE: "0"
+      VIBE_TRADING_BACKGROUND_WAKE: "0"
+      VIBE_TRADING_CHANNELS_AUTO_START: "0"
+    volumes:
+      - vibe-home:/home/vibe/.vibe-trading
+    networks: [research]
+    read_only: true
+    tmpfs: [/tmp, /home/vibe/.cache, /home/vibe/.config]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    mem_limit: 4g
+    cpus: 2
+    pids_limit: 512
+    restart: unless-stopped
+
+networks:
+  research:
+
+volumes:
+  vibe-home:

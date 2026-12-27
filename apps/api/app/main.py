@@ -5,13 +5,16 @@ from threading import Lock
 import os
 import time
 import yfinance as yf
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 from app.quant import summarize, signal
+from app.short_research import (ResearchConfig, ResearchUnavailable, SHORT_CANDIDATES,
+                                short_priority, start_research)
 
 app = FastAPI(title="Bigshot API", version="0.1.0")
-origins = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET"], allow_headers=["*"])
+origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if origin.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"], allow_headers=["*"])
 
 DEFAULT_SYMBOLS = ["ETERNAL.NS", "TRENT.NS", "BEL.NS", "RELIANCE.NS", "TCS.NS", "INFY.NS", "HAL.NS", "HDFCBANK.NS"]
 _cache: dict = {}
@@ -57,7 +60,52 @@ def screener(
                 results.append({**item, "signal": signal(item, threshold)})
             except Exception as exc:
                 errors.append({"symbol": name, "error": str(exc)[:160]})
-    results.sort(key=lambda x: abs(x["zscore"]), reverse=True)
+    results.sort(key=short_priority)
     return {"provider": "Yahoo Finance via yfinance", "feed_type": "delayed_or_end_of_day",
             "live": False, "generated_at": datetime.now(timezone.utc).isoformat(),
             "threshold": threshold, "window": window, "results": results, "errors": errors}
+
+
+class ShortResearchRequest(BaseModel):
+    symbol: str = Field(pattern=r"^[A-Z0-9][A-Z0-9.-]{0,24}$")
+    window: int = Field(ge=5, le=200)
+    threshold: int = Field(ge=80, le=99)
+    as_of: str = Field(min_length=10, max_length=40)
+    signal: str = Field(pattern=r"^(SHORT_WATCH|EXTENDED)$")
+
+
+@app.get("/api/v1/short-research/status")
+def research_status():
+    # Configured means the bridge is enabled, not that the service/model is online.
+    return {"configured": ResearchConfig.from_env() is not None}
+
+
+_research_lock = Lock()
+
+
+@app.post("/api/v1/short-research")
+def research_candidate(payload: ShortResearchRequest, request: Request):
+    # Mutating an agent session can incur model fees. Restrict browser writes
+    # to the configured local frontend; this is not multi-user authentication.
+    if request.headers.get("origin") not in origins:
+        raise HTTPException(403, "Research requests must originate from the local Bigshot UI")
+    config = ResearchConfig.from_env()
+    if config is None:
+        raise HTTPException(503, "Vibe-Trading research integration is not configured")
+    if not _research_lock.acquire(blocking=False):
+        raise HTTPException(409, "Another research submission is in progress")
+    try:
+        try:
+            item = retrieve(payload.symbol, payload.window)
+        except Exception as exc:
+            raise HTTPException(503, "Could not verify the latest market snapshot") from exc
+        flag = signal(item, payload.threshold)
+        if (flag not in SHORT_CANDIDATES or flag != payload.signal
+                or item["as_of"] != payload.as_of):
+            raise HTTPException(409, "The short candidate changed; refresh the screener before researching")
+        try:
+            return start_research(config, {**item, "signal": flag}, payload.window, payload.threshold)
+        except ResearchUnavailable as exc:
+            raise HTTPException(502, str(exc)) from exc
+    finally:
+        _research_lock.release()
