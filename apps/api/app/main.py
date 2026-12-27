@@ -6,9 +6,10 @@ import os
 import time
 import yfinance as yf
 from fastapi import FastAPI, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from fastapi.middleware.cors import CORSMiddleware
 from app.quant import summarize, signal
+from app.india_market import normalize_symbol, verify_equity_metadata, MARKET_TIMEZONE
 from app.short_research import (ResearchConfig, ResearchUnavailable, SHORT_CANDIDATES,
                                 short_priority, start_research)
 
@@ -22,22 +23,26 @@ _lock = Lock()
 TTL = int(os.getenv("CACHE_TTL_SECONDS", "120"))
 
 def retrieve(symbol: str, window: int) -> dict:
+    symbol = normalize_symbol(symbol)
     key = (symbol, window)
     with _lock:
         cached = _cache.get(key)
         if cached and time.monotonic() - cached[0] < TTL:
             return cached[1]
-    data = yf.Ticker(symbol).history(period="2y", interval="1d", auto_adjust=True)
+    ticker = yf.Ticker(symbol)
+    data = ticker.history(period="2y", interval="1d", auto_adjust=True)
     if data.empty:
         raise ValueError("provider returned no history")
-    item = summarize(symbol, data, window=window)
+    identity = verify_equity_metadata(symbol, ticker.history_metadata)
+    item = {**summarize(symbol, data, window=window), **identity}
     with _lock:
         _cache[key] = (time.monotonic(), item)
     return item
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "provider": "yfinance", "live_exchange_feed": False}
+    return {"status": "ok", "provider": "yfinance", "live_exchange_feed": False,
+            "market": "IN", "exchanges": ["NSE", "BSE"], "currency": "INR", "timezone": MARKET_TIMEZONE}
 
 @app.get("/api/v1/screener")
 def screener(
@@ -45,11 +50,12 @@ def screener(
     window: int = Query(20, ge=5, le=200),
     threshold: int = Query(95, ge=80, le=99),
 ):
-    names = [s.strip().upper() for s in symbols.split(",") if s.strip()]
+    try:
+        names = [normalize_symbol(s) for s in symbols.split(",") if s.strip()]
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     if not names or len(names) > 15 or len(set(names)) != len(names):
         raise HTTPException(422, "Supply 1–15 unique tickers")
-    if any(not s.replace(".", "").replace("-", "").isalnum() or len(s) > 25 for s in names):
-        raise HTTPException(422, "Invalid ticker")
     results, errors = [], []
     with ThreadPoolExecutor(max_workers=5) as pool:
         futures = {pool.submit(retrieve, name, window): name for name in names}
@@ -63,15 +69,21 @@ def screener(
     results.sort(key=short_priority)
     return {"provider": "Yahoo Finance via yfinance", "feed_type": "delayed_or_end_of_day",
             "live": False, "generated_at": datetime.now(timezone.utc).isoformat(),
+            "market": "IN", "exchanges": ["NSE", "BSE"], "currency": "INR", "timezone": MARKET_TIMEZONE,
             "threshold": threshold, "window": window, "results": results, "errors": errors}
 
 
 class ShortResearchRequest(BaseModel):
-    symbol: str = Field(pattern=r"^[A-Z0-9][A-Z0-9.-]{0,24}$")
+    symbol: str = Field(max_length=25)
     window: int = Field(ge=5, le=200)
     threshold: int = Field(ge=80, le=99)
     as_of: str = Field(min_length=10, max_length=40)
     signal: str = Field(pattern=r"^(SHORT_WATCH|EXTENDED)$")
+
+    @field_validator("symbol")
+    @classmethod
+    def indian_equity_only(cls, value: str) -> str:
+        return normalize_symbol(value)
 
 
 @app.get("/api/v1/short-research/status")

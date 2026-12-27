@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 ITEM = {
     "symbol": "TEST.NS", "as_of": "2025-05-01T00:00:00+00:00",
+    "session_date": "2025-05-01", "exchange":"NSE", "currency":"INR", "instrument_type":"EQUITY",
     "price": 120, "ma": 100, "deviation": 20, "percentile": 98,
     "zscore": 2.4, "relative_volume": 1.8, "trend": "contracting",
     "signal": "SHORT_WATCH",
@@ -29,9 +30,10 @@ class ResearchRouteTests(unittest.TestCase):
 
     def test_untrusted_origin_and_invalid_ticker(self):
         self.assertEqual(self.client.post("/api/v1/short-research", json=self.body).status_code, 403)
-        self.assertEqual(self.client.post("/api/v1/short-research",
-                                          json={**self.body,"symbol":"../bad"},
-                                          headers=self.headers).status_code, 422)
+        for ticker in ("../bad", "AAPL", "TSLA", "BTC-USD", "0700.HK", "^NSEI"):
+            self.assertEqual(self.client.post("/api/v1/short-research",
+                                              json={**self.body,"symbol":ticker},
+                                              headers=self.headers).status_code, 422)
 
     @patch.dict(os.environ, {"VIBE_RESEARCH_ENABLED":"1","VIBE_RESEARCH_API_KEY":"test"})
     @patch("app.main.retrieve", return_value=ITEM)

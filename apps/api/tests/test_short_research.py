@@ -10,6 +10,7 @@ from app.short_research import (ResearchConfig, ResearchUnavailable, short_prior
 
 ITEM = {
     "symbol": "TEST.NS", "as_of": "2025-05-01T00:00:00+00:00",
+    "session_date": "2025-05-01", "exchange":"NSE", "currency":"INR", "instrument_type":"EQUITY",
     "price": 120, "ma": 100, "deviation": 20, "percentile": 98,
     "zscore": 2.4, "relative_volume": 1.8, "trend": "contracting",
     "signal": "SHORT_WATCH",
@@ -40,10 +41,15 @@ class ShortResearchTests(unittest.TestCase):
     def test_prompt_uses_snapshot_and_asks_for_falsification(self):
         prompt = short_prompt(ITEM, 20, 95)
         for expected in ("TEST.NS", ITEM["as_of"], "20-session SMA", "threshold: 95%",
-                         "argument AGAINST", "out-of-sample", "Do not execute"):
+                         "argument AGAINST", "out-of-sample", "Do not execute", "India-only", "INR",
+                         "SEBI/exchange", "SLB", "STT", "Daily bars cannot validate intraday fills"):
             self.assertIn(expected, prompt)
         with self.assertRaises(ValueError):
             short_prompt({**ITEM, "signal":"NEUTRAL"}, 20, 95)
+        for invalid in ({**ITEM, "symbol":"AAPL"}, {**ITEM, "currency":"USD"},
+                        {**ITEM, "instrument_type":"ETF"}, {**ITEM, "exchange":"BSE"}):
+            with self.assertRaises(ValueError):
+                short_prompt(invalid, 20, 95)
 
     def test_exact_upstream_contract_and_receipt(self):
         requests = []
@@ -60,7 +66,7 @@ class ShortResearchTests(unittest.TestCase):
             return httpx.Response(200, json={"message_id":"m1","attempt_id":"a1"})
         receipt = start_research(CONFIG, ITEM, 20, 95, transport=httpx.MockTransport(respond))
         self.assertEqual(receipt, {"state":"submitted", "session_id":"abc123",
-                                  "symbol":"TEST.NS", "as_of":ITEM["as_of"]})
+                                  "symbol":"TEST.NS", "as_of":ITEM["as_of"], "session_date":ITEM["session_date"]})
         self.assertEqual([(r.method,r.url.path) for r in requests],
                          [("GET","/ready"),("POST","/sessions"),("POST","/sessions/abc123/messages")])
 

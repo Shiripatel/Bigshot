@@ -7,6 +7,8 @@ type Candidate = {
   symbol: string;
   signal: string;
   as_of: string;
+  exchange: "NSE" | "BSE";
+  session_date: string;
   deviation: number;
 };
 type Receipt = {
@@ -14,6 +16,7 @@ type Receipt = {
   state: "submitted" | "unconfirmed";
   symbol: string;
   as_of: string;
+  session_date: string;
 };
 
 const vibeUrl = "http://localhost:8899";
@@ -77,7 +80,7 @@ export function ShortResearch({candidate, windowSize, threshold, endpoint}: {
     <div className="paneltop">
       <div className="research-title"><FlaskConical size={20}/><div>
         <strong>Short thesis review</strong>
-        <small>Powered by Vibe-Trading · AI-assisted research</small>
+        <small>Powered by Vibe-Trading · Indian equities only</small>
       </div></div>
       <span className={`pill ${availability === "configured" ? "long_watch" : ""}`}>
         {availability === "configured" ? "BRIDGE ENABLED" : availability === "checking" ? "CHECKING" : availability === "disabled" ? "NOT CONFIGURED" : "UNAVAILABLE"}
@@ -85,16 +88,16 @@ export function ShortResearch({candidate, windowSize, threshold, endpoint}: {
     </div>
     <div className="research-content">
       <div>
-        <h2>{eligible ? candidate.symbol : "Select a short candidate"}</h2>
+        <h2>{eligible ? `${candidate.symbol} · ${candidate.exchange}` : "Select a short candidate"}</h2>
         <p>{eligible
           ? candidate.signal === "SHORT_WATCH"
             ? "Positive extreme gap is contracting. Check whether the reversal thesis holds."
             : "Positive extreme gap is still expanding. Check continuation and squeeze risk before treating it as a reversal."
           : "Research starts from a positive, statistically extreme gap in the screener."}</p>
         <ul>
-          <li>Verify market data, catalysts, liquidity and potential squeeze risks.</li>
-          <li>Challenge the bearish thesis and define confirmation and invalidation criteria.</li>
-          <li>Prepare a historical short-signal backtest plan with realistic costs and execution timing.</li>
+          <li>Verify NSE/BSE data, Indian sector context, catalysts, liquidity and squeeze risks.</li>
+          <li>Challenge the bearish thesis and verify Indian short-sale eligibility, SLB and broker constraints.</li>
+          <li>Prepare an India-specific backtest plan with STT, fees, slippage and realistic cash or derivative execution assumptions.</li>
         </ul>
       </div>
       <div className="research-actions">
@@ -105,13 +108,14 @@ export function ShortResearch({candidate, windowSize, threshold, endpoint}: {
           </button>
           <small>One explicit request starts an agent session and may incur model fees. No orders are submitted by Bigshot.</small>
           <a className="research-link" href={`${vibeUrl}/research-lab`} target="_blank" rel="noopener noreferrer">Open Vibe Backtest Lab <ArrowUpRight size={15}/></a>
+          <small>The separate Vibe workspace supports other markets; select India for any manual backtest.</small>
         </> : <small>{availability === "disabled"
           ? "Start Bigshot with docker-compose.vibe.yml and configure the Vibe-Trading model. See the project setup guide."
           : availability === "unavailable" ? "Could not check the research bridge. Verify Bigshot API connectivity and reload."
           : "Checking the research bridge…"}</small>}
         {receipt && <div className="research-receipt" role="status">
           <strong>{receipt.state === "submitted" ? "Research submitted" : "Submission not confirmed"}</strong>
-          <p>{receipt.symbol} · {receipt.as_of.slice(0,10)}. {receipt.state === "submitted"
+          <p>{receipt.symbol} · {receipt.session_date} IST. {receipt.state === "submitted"
             ? "Follow the agent's progress in Vibe-Trading; this is not a completed result."
             : "Inspect the session before retrying; the agent may already have accepted the request."}</p>
           <a className="research-link" href={`${vibeUrl}/agent?session=${encodeURIComponent(receipt.session_id)}`} target="_blank" rel="noopener noreferrer">Open research session <ArrowUpRight size={15}/></a>

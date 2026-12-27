@@ -1,6 +1,6 @@
 # Bigshot
 
-Short-focused quantitative research screener: moving-average deviation, historical percentile, contraction flags, and optional AI-assisted thesis validation.
+India-only, short-focused quantitative research screener for verified INR NSE/BSE cash equities: moving-average deviation, historical percentile, contraction flags, and optional AI-assisted thesis validation. Use explicit Yahoo tickers such as `RELIANCE.NS`, `M&M.NS` or `500325.BO`. Foreign markets, indices, ETFs, crypto and derivative contracts are outside the screening scope; actual short-sale eligibility is not established by the screener.
 
 > Research and paper-trading software. No automatic execution or verified trading recommendations. Market data freshness and provider permissions must be verified.
 

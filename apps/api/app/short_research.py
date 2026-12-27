@@ -8,6 +8,7 @@ import os
 import re
 
 import httpx
+from app.india_market import exchange_for_symbol
 
 SHORT_CANDIDATES = frozenset({"SHORT_WATCH", "EXTENDED"})
 
@@ -40,25 +41,43 @@ def short_priority(item: dict) -> tuple:
 def short_prompt(item: dict, window: int, threshold: int) -> str:
     if item["signal"] not in SHORT_CANDIDATES:
         raise ValueError("Research is limited to positive-gap short candidates")
+    exchange = exchange_for_symbol(item["symbol"])
+    if (item.get("exchange") != exchange or item.get("currency") != "INR"
+            or item.get("instrument_type") != "EQUITY"):
+        raise ValueError("Research requires a verified INR NSE/BSE equity")
     volume = "unavailable" if item["relative_volume"] is None else f'{item["relative_volume"]}x'
-    return f"""Research-only short setup review for {item['symbol']}.
+    return f"""India-only research: short setup review for {item['symbol']} on {exchange}.
 
 Bigshot screen (Yahoo Finance daily adjusted data, delayed/end-of-day, not a live quote):
-- Last bar: {item['as_of']}
-- Close: {item['price']}; {window}-session SMA: {item['ma']}
+- Market: Indian cash equity; exchange: {exchange}; currency: INR
+- Trading session date (IST): {item['session_date']}; provider bar timestamp (UTC): {item['as_of']}
+- Close: INR {item['price']}; {window}-session SMA: INR {item['ma']}
 - Gap: {item['deviation']}%; empirical percentile: {item['percentile']}%; threshold: {threshold}%
 - Z-score: {item['zscore']}; relative volume: {volume}
 - Gap trend: {item['trend']}; flag: {item['signal']}
 
-Independently verify the instrument, dated prices, liquidity, trend, news and upcoming
-catalysts. Distinguish an overextended uptrend from evidence of bearish reversal.
+Keep the candidate, benchmarks and strategy universe restricted to Indian NSE/BSE
+equities. Use India-specific data and INR; use exchange filings, NSE/BSE notices and
+SEBI sources where applicable. Compare with NIFTY 50 or an appropriate Indian
+sector benchmark. Independently verify the instrument, dated prices, liquidity,
+trend, news and upcoming catalysts. Distinguish an overextended uptrend from
+evidence of bearish reversal.
 Explain the strongest argument AGAINST the short, squeeze and gap risk, conditions
 that would confirm or invalidate the thesis, and any instrument/market-specific
-short-sale, borrow, settlement or holding constraints. Flag missing evidence.
+short-sale, borrow, settlement or holding constraints. Verify current SEBI/exchange
+short-sale eligibility, F&O availability (not equivalent to a cash short), SLB
+availability, broker-specific intraday square-off requirements and delivery obligations.
+Separate intraday cash shorts, covered delivery via SLB, and derivatives as distinct
+execution modes; do not assume any mode is available or that naked shorts are allowed.
+Flag missing evidence, including ASM/GSM, price bands, liquidity and corporate actions.
 Draft a reproducible historical validation plan for this exact percentile and
 contraction signal: use only information available by each signal close, test the
 next executable session, separate in-sample from out-of-sample, model transaction
-costs, slippage and borrow/short availability, report sample size, drawdown and
+costs (brokerage, STT, exchange/SEBI fees, GST, stamp duty), slippage and borrow/short
+availability. Daily bars cannot validate intraday fills or a same-day square-off;
+require suitable intraday data for such a test. Use point-in-time eligibility,
+exchange sessions, actual borrow availability for covered delivery and appropriately
+sourced Indian contract data for any derivative scenario. Report sample size, drawdown and
 adverse excursions, and compare against a baseline. Do not imply a historical test
 has run unless it actually has verified results. Do not execute generated code,
 activate schedules, connect brokers, place orders, or suggest position sizing.
@@ -104,4 +123,4 @@ def start_research(config: ResearchConfig, item: dict, window: int, threshold: i
             # Preserve the session and let the user inspect it rather than retry.
             state = "unconfirmed"
     return {"session_id": session_id, "state": state, "symbol": item["symbol"],
-            "as_of": item["as_of"]}
+            "as_of": item["as_of"], "session_date": item["session_date"]}

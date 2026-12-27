@@ -33,3 +33,13 @@
 - [x] Mock upstream API tests and local-only deployment configuration
 - [ ] Verify pinned sidecar end-to-end with a configured LLM on a Docker host
 - [ ] Independently validate short-specific backtest results with realistic borrowing, fees, slippage and holding rules
+
+
+## India market scope
+- [x] Enforce NSE/BSE cash-equity ticker and provider-identity checks
+- [x] INR prices, exchange labels and Asia/Kolkata session dates
+- [x] India-specific Vibe research and execution-constraint prompt
+- [ ] Point-in-time NSE/BSE security master, F&O/SLB eligibility and surveillance flags
+- [ ] India exchange calendar, market-hours and corporate-action validation
+- [ ] Authorized Indian intraday feed and India-specific execution-cost model
+- [ ] Separate intraday cash, SLB-backed delivery and futures/options research engines

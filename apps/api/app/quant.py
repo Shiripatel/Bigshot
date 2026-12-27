@@ -1,6 +1,14 @@
 """Pure, auditable research calculations. Signals are NOT execution recommendations."""
 import numpy as np
 import pandas as pd
+from app.india_market import MARKET_TIMEZONE
+
+def local_market_timestamp(value) -> pd.Timestamp:
+    date = pd.Timestamp(value)
+    if date.tzinfo is None:
+        return date.tz_localize(MARKET_TIMEZONE)
+    return date.tz_convert(MARKET_TIMEZONE)
+
 
 def summarize(symbol: str, candles: pd.DataFrame, window: int = 20, history: int = 252) -> dict:
     if not 5 <= window <= 200:
@@ -25,11 +33,8 @@ def summarize(symbol: str, candles: pd.DataFrame, window: int = 20, history: int
     volume = pd.to_numeric(volume, errors="coerce").dropna()
     relative_volume = float(volume.iloc[-1] / volume.tail(20).mean()) if len(volume) >= 20 and volume.tail(20).mean() > 0 else None
     trend = "contracting" if abs(last) < abs(prior) else "expanding"
-    timestamp = pd.Timestamp(close.index[-1])
-    if timestamp.tzinfo is None:
-        timestamp = timestamp.tz_localize("UTC")
-    else:
-        timestamp = timestamp.tz_convert("UTC")
+    session_timestamp = local_market_timestamp(close.index[-1])
+    timestamp = session_timestamp.tz_convert("UTC")
     return {
         "symbol": symbol,
         "price": round(float(close.iloc[-1]), 2),
@@ -40,7 +45,8 @@ def summarize(symbol: str, candles: pd.DataFrame, window: int = 20, history: int
         "relative_volume": round(relative_volume, 2) if relative_volume is not None else None,
         "trend": trend,
         "as_of": timestamp.isoformat(),
-        "history": [{"date": str(i.date()), "deviation": round(float(v), 2)}
+        "session_date": str(session_timestamp.date()),
+        "history": [{"date": str(local_market_timestamp(i).date()), "deviation": round(float(v), 2)}
                     for i, v in valid.tail(90).items()],
     }
 
