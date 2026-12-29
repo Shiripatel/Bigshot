@@ -5,6 +5,7 @@ import {ArrowUpRight, FlaskConical, LoaderCircle} from "lucide-react";
 
 type Candidate = {
   symbol: string;
+  key: string;
   signal: string;
   as_of: string;
   exchange: "NSE" | "BSE";
@@ -58,7 +59,7 @@ export function ShortResearch({candidate, windowSize, threshold, endpoint}: {
         method: "POST",
         headers: {"Content-Type":"application/json"},
         body: JSON.stringify({
-          symbol:candidate.symbol, window:windowSize, threshold,
+          symbol:candidate.key, window:windowSize, threshold,
           as_of:candidate.as_of, signal:candidate.signal,
         }),
       });
@@ -80,7 +81,7 @@ export function ShortResearch({candidate, windowSize, threshold, endpoint}: {
     <div className="paneltop">
       <div className="research-title"><FlaskConical size={20}/><div>
         <strong>Short thesis review</strong>
-        <small>Powered by Vibe-Trading · Indian equities only</small>
+        <small>Powered by Vibe-Trading · Indian equity & index F&O only</small>
       </div></div>
       <span className={`pill ${availability === "configured" ? "long_watch" : ""}`}>
         {availability === "configured" ? "BRIDGE ENABLED" : availability === "checking" ? "CHECKING" : availability === "disabled" ? "NOT CONFIGURED" : "UNAVAILABLE"}
@@ -96,8 +97,8 @@ export function ShortResearch({candidate, windowSize, threshold, endpoint}: {
           : "Research starts from a positive, statistically extreme gap in the screener."}</p>
         <ul>
           <li>Verify NSE/BSE data, Indian sector context, catalysts, liquidity and squeeze risks.</li>
-          <li>Challenge the bearish thesis and verify Indian short-sale eligibility, SLB and broker constraints.</li>
-          <li>Prepare an India-specific backtest plan with STT, fees, slippage and realistic cash or derivative execution assumptions.</li>
+          <li>Challenge the bearish thesis and verify F&O eligibility, expiry, margin, settlement and liquidity.</li>
+          <li>Prepare an F&O-only backtest plan with STT, fees, slippage and actual historical derivative contracts and execution assumptions.</li>
         </ul>
       </div>
       <div className="research-actions">
@@ -108,7 +109,7 @@ export function ShortResearch({candidate, windowSize, threshold, endpoint}: {
           </button>
           <small>One explicit request starts an agent session and may incur model fees. No orders are submitted by Bigshot.</small>
           <a className="research-link" href={`${vibeUrl}/research-lab`} target="_blank" rel="noopener noreferrer">Open Vibe Backtest Lab <ArrowUpRight size={15}/></a>
-          <small>The separate Vibe workspace supports other markets; select India for any manual backtest.</small>
+          <small>The separate Vibe workspace supports other markets; restrict any manual backtest to NSE/BSE equity and index derivatives.</small>
         </> : <small>{availability === "disabled"
           ? "Start Bigshot with docker-compose.vibe.yml and configure the Vibe-Trading model. See the project setup guide."
           : availability === "unavailable" ? "Could not check the research bridge. Verify Bigshot API connectivity and reload."

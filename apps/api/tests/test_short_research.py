@@ -9,7 +9,8 @@ from app.short_research import (ResearchConfig, ResearchUnavailable, short_prior
                                 short_prompt, start_research)
 
 ITEM = {
-    "symbol": "TEST.NS", "as_of": "2025-05-01T00:00:00+00:00",
+    "symbol": "TEST.NS", "key":"NSE_EQ|TEST", "fo_listed":True,
+    "master_fetched_at":"2026-12-29T00:00:00+00:00", "futures_count":3,"options_count":12, "as_of": "2025-05-01T00:00:00+00:00",
     "session_date": "2025-05-01", "exchange":"NSE", "currency":"INR", "instrument_type":"EQUITY",
     "price": 120, "ma": 100, "deviation": 20, "percentile": 98,
     "zscore": 2.4, "relative_volume": 1.8, "trend": "contracting",
@@ -42,11 +43,11 @@ class ShortResearchTests(unittest.TestCase):
         prompt = short_prompt(ITEM, 20, 95)
         for expected in ("TEST.NS", ITEM["as_of"], "20-session SMA", "threshold: 95%",
                          "argument AGAINST", "out-of-sample", "Do not execute", "India-only", "INR",
-                         "SEBI/exchange", "SLB", "STT", "Daily bars cannot validate intraday fills"):
+                         "exchange/SEBI", "F&O", "STT", "Daily bars cannot validate intraday fills"):
             self.assertIn(expected, prompt)
         with self.assertRaises(ValueError):
             short_prompt({**ITEM, "signal":"NEUTRAL"}, 20, 95)
-        for invalid in ({**ITEM, "symbol":"AAPL"}, {**ITEM, "currency":"USD"},
+        for invalid in ({**ITEM, "key":"AAPL"}, {**ITEM, "currency":"USD"},
                         {**ITEM, "instrument_type":"ETF"}, {**ITEM, "exchange":"BSE"}):
             with self.assertRaises(ValueError):
                 short_prompt(invalid, 20, 95)

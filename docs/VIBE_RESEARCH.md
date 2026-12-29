@@ -3,36 +3,33 @@
 Bigshot remains the screening system. Vibe-Trading is an optional, separately
 containerized AI research and strategy-testing workspace, not another screener
 or an automated short-selling system. Bigshot is restricted to the Indian
-equity market; use explicit NSE (.NS) or BSE (.BO) Yahoo tickers.
+equity and index futures/options market on NSE and BSE. Underlying daily bars are signal evidence only; see [F&O market setup](FO_MARKET.md).
 
 ## What is implemented
 
-- NSE/BSE tickers are validated before any provider request. Yahoo metadata
-  must confirm the exact ticker, Indian exchange, INR, EQUITY and Indian
-  timezone before the price is shown. The screen displays Indian session dates
-  (IST); automated timestamps retain UTC.
+- The broker-listed F&O master must establish current NSE/BSE underlying and
+  unexpired contract identities. Daily underlying history and actual F&O quote
+  snapshots come from separate Upstox endpoints. Session dates are IST.
 - The default view is SHORT. Positive-gap extremes with a contracting gap rank
   before expanding extremes, then by absolute Z-score within each group.
   Neither group is a calibrated probability of reversal.
 - Choose a candidate and explicitly click **Start short research**. The API
-  checks that the server's most recent available daily bar and candidate flag
+  checks that the server's verified F&O membership, most recent available daily bar and candidate flag
   still match the displayed snapshot, then creates a Vibe session and sends a
   fixed evidence-review prompt. This does not stream or claim completed results.
 - The receipt links to the exact Vibe workspace. Research requests ask for
   independent evidence, Indian sector and NIFTY benchmarks, counterarguments,
-  catalysts, liquidity, SEBI/exchange short-sale eligibility, SLB and
-  broker/holding constraints, and a point-in-time backtest plan using INR
+  catalysts, actual contract liquidity, F&O eligibility, expiry, margin and settlement constraints, and a point-in-time backtest plan using INR
   and Indian transaction-cost components. Review generated strategies
   before manually running anything in the Backtest Lab.
-- No order placement, broker credentials, scheduled runs or trade execution
+- No order placement, order-enabled credentials, scheduled runs or trade execution
   endpoints are integrated. No AI call happens during automatic screen refresh.
 
 ## Run locally (Mac or Linux with Docker Compose v2)
 
 1. From the repository root, copy `.env.example` to `.env` if it doesn't
    exist. Generate a unique local API key (for example, `openssl rand -hex 32`)
-   and set `VIBE_RESEARCH_API_KEY` in `.env`. Do not put model or broker
-   credentials in this file or commit it.
+   and set `VIBE_RESEARCH_API_KEY` in `.env`. Set the read-only analytics token for Bigshot as documented in [FO_MARKET.md]. Do not put model or order-enabled credentials in this file or commit it.
 2. Start the standard app plus the optional Vibe sidecar:
 
    ```bash
@@ -70,8 +67,8 @@ The bridge is disabled by default. API credentials stay server-side; the
 browser cannot choose an upstream URL or send a free-form agent command via
 the bridge. The standalone upstream Vibe interface is multi-market; Bigshot does
 not expose foreign tickers through its own API or fixed research prompt. When
-manually using the upstream Backtest Lab, restrict the strategy to Indian data
-and confirm the selected instrument and engine. Upstream shell tools, advisory mode, schedules, automatic paper
+manually using the upstream Backtest Lab, restrict the strategy to Indian equity/index futures and options
+and confirm the selected contract data and engine. Upstream shell tools, advisory mode, schedules, automatic paper
 settlement and background wake are disabled for this local deployment.
 The sidecar uses its own volume, read-only root filesystem and dropped Linux
 capabilities. All three browser/API ports bind to loopback only.
@@ -86,17 +83,14 @@ upstream security guidance: https://github.com/HKUDS/Vibe-Trading/blob/v0.1.21/S
 ## Research limits
 
 A positive historical percentile and shrinking gap can occur during a strong
-uptrend. Daily Yahoo data is delayed or end-of-day; Bigshot is not an intraday
-execution feed. There is no verified probability, short availability,
-borrow-rate feed, order execution or tested P&L in this integration. A short setup is not proof that a stock can be shorted.
-SEBI's [short-selling framework](https://www.sebi.gov.in/legal/circulars/jan-2024/framework-for-short-selling_80448.html)
-prohibits naked shorts and requires delivery obligations to be met; check
-current exchange eligibility, broker conditions and SLB availability at the
-time of a study. Cash intraday, SLB-backed delivery and derivative exposure
-are different cases; do not assume that one can substitute for another.
-Daily bars cannot validate intraday fills, and the screener does not provide
-F&O/SLB eligibility, broker tradeability or live short availability.
-Results returned by an AI agent require independent verification.
+uptrend. Bigshot uses prior-date daily underlying bars and separate actual
+contract quote snapshots, not a streaming execution feed. The agent prompt
+does not contain contract premiums, Greeks or OI; require independently sourced
+contract evidence or explicitly return an evidence gap. Prior-date bars are
+not adequate for intraday fills, and no profitability or derivative contract
+backtest is verified. Check exchange eligibility, F&O bans, lot size, margin,
+expiry, settlement and liquidity. No cash-short or SLB trading mode exists.
+Research results require independent verification.
 
 ### Frontend security maintenance
 

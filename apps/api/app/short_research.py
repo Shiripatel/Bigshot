@@ -8,7 +8,7 @@ import os
 import re
 
 import httpx
-from app.india_market import exchange_for_symbol
+from app.fo_market import normalize_key
 
 SHORT_CANDIDATES = frozenset({"SHORT_WATCH", "EXTENDED"})
 
@@ -41,48 +41,49 @@ def short_priority(item: dict) -> tuple:
 def short_prompt(item: dict, window: int, threshold: int) -> str:
     if item["signal"] not in SHORT_CANDIDATES:
         raise ValueError("Research is limited to positive-gap short candidates")
-    exchange = exchange_for_symbol(item["symbol"])
+    key = normalize_key(item["key"])
+    exchange = key.split("_", 1)[0]
     if (item.get("exchange") != exchange or item.get("currency") != "INR"
-            or item.get("instrument_type") != "EQUITY"):
-        raise ValueError("Research requires a verified INR NSE/BSE equity")
+            or item.get("instrument_type") != ("INDEX" if "_INDEX|" in key else "EQUITY")
+            or item.get("fo_listed") is not True):
+        raise ValueError("Research requires a verified NSE/BSE F&O-listed underlying")
     volume = "unavailable" if item["relative_volume"] is None else f'{item["relative_volume"]}x'
-    return f"""India-only research: short setup review for {item['symbol']} on {exchange}.
+    return f"""India-only F&O research: bearish setup review for {item['symbol']} on {exchange} ({key}).
 
-Bigshot screen (Yahoo Finance daily adjusted data, delayed/end-of-day, not a live quote):
-- Market: Indian cash equity; exchange: {exchange}; currency: INR
-- Trading session date (IST): {item['session_date']}; provider bar timestamp (UTC): {item['as_of']}
+Bigshot screen (Upstox prior-date daily underlying bars; not a derivative contract quote):
+- Underlying: {item['instrument_type']}; exchange: {exchange}; currency: INR
+- Trading session date (IST): {item['session_date']}; bar timestamp (UTC): {item['as_of']}
+- Broker instrument master fetched (UTC): {item['master_fetched_at']}
+- Listed contracts: {item['futures_count']} futures, {item['options_count']} options
 - Close: INR {item['price']}; {window}-session SMA: INR {item['ma']}
 - Gap: {item['deviation']}%; empirical percentile: {item['percentile']}%; threshold: {threshold}%
 - Z-score: {item['zscore']}; relative volume: {volume}
 - Gap trend: {item['trend']}; flag: {item['signal']}
 
-Keep the candidate, benchmarks and strategy universe restricted to Indian NSE/BSE
-equities. Use India-specific data and INR; use exchange filings, NSE/BSE notices and
-SEBI sources where applicable. Compare with NIFTY 50 or an appropriate Indian
-sector benchmark. Independently verify the instrument, dated prices, liquidity,
-trend, news and upcoming catalysts. Distinguish an overextended uptrend from
-evidence of bearish reversal.
-Explain the strongest argument AGAINST the short, squeeze and gap risk, conditions
-that would confirm or invalidate the thesis, and any instrument/market-specific
-short-sale, borrow, settlement or holding constraints. Verify current SEBI/exchange
-short-sale eligibility, F&O availability (not equivalent to a cash short), SLB
-availability, broker-specific intraday square-off requirements and delivery obligations.
-Separate intraday cash shorts, covered delivery via SLB, and derivatives as distinct
-execution modes; do not assume any mode is available or that naked shorts are allowed.
-Flag missing evidence, including ASM/GSM, price bands, liquidity and corporate actions.
-Draft a reproducible historical validation plan for this exact percentile and
-contraction signal: use only information available by each signal close, test the
-next executable session, separate in-sample from out-of-sample, model transaction
-costs (brokerage, STT, exchange/SEBI fees, GST, stamp duty), slippage and borrow/short
-availability. Daily bars cannot validate intraday fills or a same-day square-off;
-require suitable intraday data for such a test. Use point-in-time eligibility,
-exchange sessions, actual borrow availability for covered delivery and appropriately
-sourced Indian contract data for any derivative scenario. Report sample size, drawdown and
-adverse excursions, and compare against a baseline. Do not imply a historical test
-has run unless it actually has verified results. Do not execute generated code,
-activate schedules, connect brokers, place orders, or suggest position sizing.
-Return sourced research, limitations and an explicit conclusion about evidence
-quality (not a trade instruction or guaranteed reversal)."""
+Research ONLY NSE/BSE equity and index futures and options. Underlying prices are
+signal evidence, not executable instruments. Exclude cash/SLB shorts, forex,
+commodities, crypto and foreign markets. Use Indian benchmarks and INR.
+Explain the strongest argument AGAINST the bearish thesis, squeeze/gap risk,
+catalysts and conditions that would confirm or invalidate the thesis.
+Independently verify current exchange/SEBI F&O eligibility, expiry, lot size,
+physical settlement where applicable, margin, trading restrictions and liquidity.
+Compare short futures, long puts, and defined-risk bearish option spreads as
+distinct research scenarios. Short puts are not bearish; uncovered short calls
+have potentially unlimited losses. Do not recommend uncovered short options.
+Contract quote data is NOT provided in this prompt. Never invent prices,
+premiums, IV, Greeks, OI, spreads, volume or basis. If actual identified
+contract data is unavailable, return an evidence gap, not an executable setup.
+Draft reproducible historical validation: point-in-time universe and contract
+master, expired contract and underlying history, corporate actions, expiry/roll,
+margin and settlement, STT, brokerage, exchange/SEBI fees, GST, stamp duty,
+bid/ask and slippage. Use only information available at signal close, test the
+next executable session, separate in-sample and out-of-sample and compare a baseline.
+Daily bars cannot validate intraday fills; require suitable intraday contract data.
+Report sample size, drawdown and adverse excursions if tested; never imply
+a test ran without verified results. Do not execute generated code, activate
+schedules, connect brokers, place orders, or suggest position sizing.
+Return sourced research, limitations and an explicit evidence-quality conclusion,
+not a trade instruction or guaranteed reversal."""
 
 
 def start_research(config: ResearchConfig, item: dict, window: int, threshold: int,
